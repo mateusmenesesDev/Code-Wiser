@@ -293,6 +293,10 @@ describe('retrospective router', () => {
 			category: 'ACTION',
 			content: 'Pair on task breakdown'
 		});
+		await api.updateItem({
+			itemId: 'item-1',
+			content: 'Pair on task breakdown with reviewer'
+		});
 		await api.toggleItem({ itemId: 'item-1', completed: true });
 
 		expect(mockDb.retrospectiveItem.create).toHaveBeenCalledWith({
@@ -307,10 +311,19 @@ describe('retrospective router', () => {
 		});
 		expect(realtime.trigger).toHaveBeenCalledWith(
 			'presence-retrospective-project-project-1',
+			'retrospective-item-edited',
+			expect.objectContaining({ itemId: 'item-1' })
+		);
+		expect(realtime.trigger).toHaveBeenCalledWith(
+			'presence-retrospective-project-project-1',
 			'retrospective-item-toggled',
 			expect.objectContaining({ itemId: 'item-1', completed: true })
 		);
-		expect(mockDb.retrospectiveItem.update).toHaveBeenCalledWith({
+		expect(mockDb.retrospectiveItem.update).toHaveBeenNthCalledWith(1, {
+			where: { id: 'item-1' },
+			data: { content: 'Pair on task breakdown with reviewer' }
+		});
+		expect(mockDb.retrospectiveItem.update).toHaveBeenNthCalledWith(2, {
 			where: { id: 'item-1' },
 			data: { completed: true }
 		});

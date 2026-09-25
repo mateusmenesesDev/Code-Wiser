@@ -10,7 +10,8 @@ import {
 	deleteRetrospectiveItemSchema,
 	setRetrospectiveTimerSchema,
 	toggleRetrospectiveItemSchema,
-	toggleRetrospectiveReactionSchema
+	toggleRetrospectiveReactionSchema,
+	updateRetrospectiveItemSchema
 } from '~/features/retrospectives/schemas/retrospective.schema';
 import { createTRPCRouter, protectedProcedure } from '~/server/api/trpc';
 import type { IRealtimeService } from '~/server/realtime';
@@ -367,6 +368,27 @@ export const retrospectiveRouter = createTRPCRouter({
 				}
 			);
 			return item;
+		}),
+
+	updateItem: protectedProcedure
+		.input(updateRetrospectiveItemSchema)
+		.mutation(async ({ ctx, input }) => {
+			const item = await assertItemAccess(ctx, input.itemId);
+			const updatedItem = await ctx.db.retrospectiveItem.update({
+				where: { id: input.itemId },
+				data: { content: input.content }
+			});
+			publishRetrospectiveEvent(
+				ctx,
+				item.retrospective.projectId,
+				'retrospective-item-edited',
+				{
+					projectId: item.retrospective.projectId,
+					retrospectiveId: item.retrospective.id,
+					itemId: input.itemId
+				}
+			);
+			return updatedItem;
 		}),
 
 	toggleItem: protectedProcedure

@@ -12,13 +12,16 @@ import {
 	Circle,
 	ListChecks,
 	Pause,
+	Pencil,
 	Play,
 	Plus,
 	RotateCcw,
+	Save,
 	ThumbsDown,
 	ThumbsUp,
 	Timer,
-	Trash2
+	Trash2,
+	X
 } from 'lucide-react';
 import {
 	type FormEvent,
@@ -53,6 +56,7 @@ import {
 	SelectTrigger,
 	SelectValue
 } from '~/common/components/ui/select';
+import { Textarea } from '~/common/components/ui/textarea';
 import { usePusherPresence } from '~/common/hooks/usePusherPresence';
 import { cn } from '~/lib/utils';
 import { api } from '~/trpc/react';
@@ -62,6 +66,7 @@ const retrospectiveEvents = [
 	'retrospective-item-added',
 	'retrospective-item-toggled',
 	'retrospective-item-reacted',
+	'retrospective-item-edited',
 	'retrospective-timer-updated',
 	'retrospective-item-deleted'
 ] as const;
@@ -131,6 +136,8 @@ export default function RetrospectivesPanel({
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
 	const [sprintToRetrospect, setSprintToRetrospect] = useState('');
 	const [drafts, setDrafts] = useState<Record<string, string>>({});
+	const [editingItemId, setEditingItemId] = useState<string | null>(null);
+	const [editContent, setEditContent] = useState('');
 	const { data: retrospectives, isLoading } =
 		api.retrospective.getByProjectId.useQuery({ projectId });
 
@@ -206,6 +213,14 @@ export default function RetrospectivesPanel({
 		},
 		onError: (error) => toast.error(error.message)
 	});
+	const updateItem = api.retrospective.updateItem.useMutation({
+		onSuccess: () => {
+			setEditingItemId(null);
+			setEditContent('');
+			void invalidateRetrospectives();
+		},
+		onError: (error) => toast.error(error.message)
+	});
 	const toggleItem = api.retrospective.toggleItem.useMutation({
 		onSettled: () => void invalidateRetrospectives(),
 		onError: (error) => toast.error(error.message)
@@ -242,6 +257,12 @@ export default function RetrospectivesPanel({
 			category,
 			content: drafts[category]
 		});
+	};
+
+	const handleEditItem = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		if (!editingItemId || !editContent.trim()) return;
+		updateItem.mutate({ itemId: editingItemId, content: editContent });
 	};
 
 	const timerRemainingSeconds = selectedRetrospective
@@ -436,6 +457,10 @@ export default function RetrospectivesPanel({
 												</CardHeader>
 												<CardContent className="space-y-3">
 													{items.map((item) => {
+														const canEditItem =
+															canManageRetrospectives ||
+															item.author?.id === user?.id;
+														const isEditing = editingItemId === item.id;
 														const userReaction = item.reactions.find(
 															(reaction) => reaction.userId === user?.id
 														)?.type;
@@ -474,15 +499,59 @@ export default function RetrospectivesPanel({
 																		)}
 																	</button>
 																) : null}
-																<p
-																	className={cn(
-																		'flex-1 whitespace-pre-wrap text-sm',
-																		item.completed &&
-																			'text-muted-foreground line-through'
-																	)}
-																>
-																	{item.content}
-																</p>
+																{isEditing ? (
+																	<form
+																		className="min-w-0 flex-1 space-y-2"
+																		onSubmit={handleEditItem}
+																	>
+																		<Textarea
+																			autoFocus
+																			rows={3}
+																			value={editContent}
+																			onChange={(event) =>
+																				setEditContent(event.target.value)
+																			}
+																			maxLength={1000}
+																		/>
+																		<div className="flex justify-end gap-2">
+																			<Button
+																				type="submit"
+																				size="sm"
+																				className="gap-1"
+																				disabled={
+																					updateItem.isPending ||
+																					!editContent.trim()
+																				}
+																			>
+																				<Save className="h-3.5 w-3.5" />
+																				Save
+																			</Button>
+																			<Button
+																				type="button"
+																				variant="ghost"
+																				size="sm"
+																				className="gap-1"
+																				onClick={() => {
+																					setEditingItemId(null);
+																					setEditContent('');
+																				}}
+																			>
+																				<X className="h-3.5 w-3.5" />
+																				Cancel
+																			</Button>
+																		</div>
+																	</form>
+																) : (
+																	<p
+																		className={cn(
+																			'flex-1 whitespace-pre-wrap text-sm',
+																			item.completed &&
+																				'text-muted-foreground line-through'
+																		)}
+																	>
+																		{item.content}
+																	</p>
+																)}
 																<div className="flex shrink-0 items-center gap-1">
 																	<Button
 																		variant={
@@ -536,6 +605,20 @@ export default function RetrospectivesPanel({
 																		{dislikeCount}
 																	</Button>
 																</div>
+																{canEditItem && (
+																	<Button
+																		variant="ghost"
+																		size="icon"
+																		className="h-7 w-7 shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+																		aria-label={`Edit note: ${item.content}`}
+																		onClick={() => {
+																			setEditingItemId(item.id);
+																			setEditContent(item.content);
+																		}}
+																	>
+																		<Pencil className="h-3.5 w-3.5" />
+																	</Button>
+																)}
 																<Button
 																	variant="ghost"
 																	size="icon"

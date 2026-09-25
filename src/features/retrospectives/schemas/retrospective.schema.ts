@@ -9,14 +9,21 @@ export const createRetrospectiveSchema = z.object({
 	sprintId: z.string().min(1)
 });
 
+const retrospectiveNoteContentSchema = z
+	.string()
+	.trim()
+	.min(1, { message: 'Write a note before saving it' })
+	.max(1000, { message: 'Notes must be 1000 characters or fewer' });
+
 export const addRetrospectiveItemSchema = z.object({
 	retrospectiveId: z.string().min(1),
 	category: z.nativeEnum(RetrospectiveCategoryEnum),
-	content: z
-		.string()
-		.trim()
-		.min(1, { message: 'Write a note before adding it' })
-		.max(1000, { message: 'Notes must be 1000 characters or fewer' })
+	content: retrospectiveNoteContentSchema
+});
+
+export const updateRetrospectiveItemSchema = z.object({
+	itemId: z.string().min(1),
+	content: retrospectiveNoteContentSchema
 });
 
 export const toggleRetrospectiveItemSchema = z.object({
